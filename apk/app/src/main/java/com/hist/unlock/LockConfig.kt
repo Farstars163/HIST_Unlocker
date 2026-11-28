@@ -13,16 +13,27 @@ data class LockConfig(
         get() = isValidMac(lockMac) && aesKey.toByteArray(Charsets.UTF_8).size == 16 &&
                 isValidHex(authCode)
 
+    /** 归一化为 12 位小写十六进制，供 bleak 之外的场景展示与存储 */
+    val normalizedMac: String
+        get() = normalizeMac(lockMac)
+
+    /** Android 蓝牙 API 只认 AA:BB:CC:DD:EE:FF 这种带冒号的写法 */
+    val canonicalMac: String
+        get() = normalizedMac.chunked(2).joinToString(":").uppercase()
+
     companion object {
-        private val MAC_PATTERN = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+        private val MAC_PATTERN = Regex("^[0-9A-Fa-f]{12}$")
         private val HEX_PATTERN = Regex("^([0-9A-Fa-f]{2})+$")
 
-        fun isValidMac(mac: String): Boolean = MAC_PATTERN.matches(mac.trim())
+        fun normalizeMac(mac: String): String =
+            mac.filter { it.isLetterOrDigit() }.lowercase()
+
+        fun isValidMac(mac: String): Boolean = MAC_PATTERN.matches(normalizeMac(mac))
 
         fun isValidHex(s: String): Boolean = HEX_PATTERN.matches(s.trim())
 
         fun macError(mac: String): String? =
-            if (isValidMac(mac)) null else "请仔细核对门锁参数，格式应为 AA:BB:CC:DD:EE:FF"
+            if (isValidMac(mac)) null else "请仔细核对门锁参数"
 
         fun aesKeyError(key: String): String? =
             if (key.toByteArray(Charsets.UTF_8).size == 16) null else "请仔细核对门锁参数"

@@ -360,7 +360,7 @@ fun SettingsScreen(
                 value = mac,
                 onValueChange = { mac = it },
                 label = { Text("MAC") },
-                placeholder = { Text("AA:BB:CC:DD:EE:FF") },
+                placeholder = { Text("如 a1b2c3d4e5f6，可带冒号") },
                 singleLine = true,
                 visualTransformation = if (macRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
@@ -493,7 +493,7 @@ fun SettingsScreen(
                     if (allValid) {
                         onSave(
                             LockConfig(
-                                lockMac = mac.trim().uppercase(),
+                                lockMac = LockConfig.normalizeMac(mac),
                                 aesKey = aesKey,
                                 authCode = authCode.trim(),
                                 keyGroupId = groupId.trim().toInt(),

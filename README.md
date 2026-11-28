@@ -24,7 +24,7 @@ pip install -r python/requirements.txt
 
 | 字段 | 说明 |
 | --- | --- |
-| lockMac | 门锁蓝牙 MAC |
+| lockMac | 门锁蓝牙 MAC，12 位十六进制，可带可不带冒号（如 `a1b2c3d4e5f6`） |
 | aesKey | 16 字节密钥 |
 | authCode | 鉴权码 |
 | keyGroupId | 密钥组 ID |

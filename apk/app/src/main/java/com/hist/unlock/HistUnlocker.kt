@@ -388,7 +388,7 @@ class HistUnlocker(private val ctx: Context) {
             ?: throw Exception("蓝牙不可用")
         if (!adapter.isEnabled) throw Exception("请先开启蓝牙")
 
-        val mac = cfg.lockMac
+        val mac = cfg.canonicalMac
         if (!LockConfig.isValidMac(mac)) throw Exception("无效的MAC地址: $mac，请在设置中修改")
         val device: BluetoothDevice = try { adapter.getRemoteDevice(mac) }
         catch (e: Exception) { throw Exception("无效的MAC地址: $mac") }

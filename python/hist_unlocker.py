@@ -133,9 +133,17 @@ class HISTProtocol:
         self.session_id = sid
 
 
+def normalize_mac(mac: str) -> str:
+    """接受 abcdef123456 或 AA:BB:CC:DD:EE:FF，统一成带冒号的大写形式"""
+    hex_mac = ''.join(c for c in mac if c.isalnum()).upper()
+    if len(hex_mac) != 12 or any(c not in '0123456789ABCDEF' for c in hex_mac):
+        raise ValueError(f'MAC 格式错误: {mac}')
+    return ':'.join(hex_mac[i:i + 2] for i in range(0, 12, 2))
+
+
 class HISTLock:
     def __init__(self, mac: str):
-        self.mac = mac.upper()
+        self.mac = normalize_mac(mac)
         self.client = None
         self.write_uuid = None
         self.notify_uuid = None
