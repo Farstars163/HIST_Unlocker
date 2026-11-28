@@ -1,8 +1,8 @@
 # HIST_Unlocker
 
-## 获取参数
+## 获取相关参数，以下操作均为 [Charles](https://www.charlesproxy.com/)程序内，需自行下载安装
 
-1. ![1](docs/1.png)
+1.双击运行Charles按图片步骤操作即可 ![1](docs/1.png)
 2. ![2](docs/2.png)
 3. ![3](docs/3.png)
 4. ![4](docs/4.png)
@@ -16,9 +16,9 @@
 pip install -r python/requirements.txt
 ```
 
-直接在 `python/config.json` 中填写参数（仓库里放的是空模板，填写后请勿再提交该文件）:
+按 `python/README.txt` 的说明，在 `python/config.json` 中填写参数）:
 
-⚠️⚠️⚠️：为了保障人身安全，请不要将信息泄漏⚠️⚠️⚠️
+⚠️⚠️⚠️：请勿让他人替你操作，请不要将信息泄漏⚠️⚠️⚠️
 
 填写 `python/config.json`：
 
@@ -36,6 +36,6 @@ python python/hist_unlocker.py
 
 ## Android 版
 
-安装后点主界面右上角「设置」，在弹出的页面里填入 `lockMac`、`aesKey`、`authCode`、`keyGroupId`、`timezoneOffset` 并保存。参数保存在本机 SharedPreferences 中，重启 App 依然有效；保存后会用新参数自动重新连接门锁。
+安装后点主界面右上角「设置」，在弹出的页面里填入 `lockMac`、`aesKey`、`authCode`、`keyGroupId`、`timezoneOffset` 并保存。
 
-源码位于 `apk/`，`./gradlew assembleDebug` 构建，产物在 `apk/app/build/outputs/apk/debug/app-debug.apk`。
+源码位于 `apk/`，`./gradlew assembleDebug` 构建。
