@@ -15,11 +15,6 @@ class HistUnlocker(private val ctx: Context) {
 
     companion object {
         private const val TAG = "HIST_Unlocker"
-        const val LOCK_MAC = "AA:BB:CC:DD:EE:FF"
-        val AES_KEY = "0000000000000000".toByteArray(Charsets.UTF_8)
-        val AUTH_CODE = hexToBytes("00000000")
-        const val KEY_GROUP_ID = 0
-        const val TIMEZONE_OFFSET = 480
         const val MTU = 20
 
         const val CMD_GET_SESSION_ID = 240
@@ -31,6 +26,9 @@ class HistUnlocker(private val ctx: Context) {
             s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }
 
+    private val cfg: LockConfig
+        get() = ConfigStore.load(ctx)
+
     // ============ BLE 状态 ============
     private var gatt: BluetoothGatt? = null
     private var writeChar: BluetoothGattCharacteristic? = null
@@ -39,7 +37,7 @@ class HistUnlocker(private val ctx: Context) {
     // ============ 协议状态 ============
     private var sessionId: Long = 0
     private var seq: Int = 0
-    private var aesKey: ByteArray = AES_KEY
+    private var aesKey: ByteArray = ByteArray(16)
     private var flags: Int = 2
 
     private val recvBuf = StringBuilder()
@@ -201,7 +199,7 @@ class HistUnlocker(private val ctx: Context) {
         }
     }
 
-    // ============ 连接/断开辅助 ============
+    // ============ 连接/断开 ============
     private fun tryCompleteConnect() {
         if (writeChar == null || notifyChar == null) return
         if (needDescriptorWrite && !descriptorWritten) return
@@ -302,8 +300,9 @@ class HistUnlocker(private val ctx: Context) {
         header[p++] = cmd.toByte()
         header[p++] = status.toByte()
         header[p++] = flag.toByte()
-        header[p++] = ((KEY_GROUP_ID shr 8) and 0xFF).toByte()
-        header[p++] = (KEY_GROUP_ID and 0xFF).toByte()
+        val keyGroupId = cfg.keyGroupId
+        header[p++] = ((keyGroupId shr 8) and 0xFF).toByte()
+        header[p++] = (keyGroupId and 0xFF).toByte()
         header[p++] = ((cmdVer shr 8) and 0xFF).toByte()
         header[p]   = (cmdVer and 0xFF).toByte()
 
@@ -372,10 +371,9 @@ class HistUnlocker(private val ctx: Context) {
                 pendingResult?.cancel()
                 throw Exception("写入特征失败（GATT忙）")
             }
-            // ★ 用本地引用 wd 而非 writeDeferred，防止回调提前把 writeDeferred 置 null 导致 NPE
+
             withTimeout(3000) { wd.await() }
             offset += chunkSize
-            // 块间间隔保证数据发送到空中
             if (offset < pkt.size) delay(80)
         }
 
@@ -383,15 +381,17 @@ class HistUnlocker(private val ctx: Context) {
         return withTimeout(timeoutMs) { pendingResult!!.await() }
     }
 
-    // ============ 连接蓝牙（带重试） ============
+    // ============ 连接蓝牙 ============
     suspend fun connect(): Boolean {
         Log.d(TAG, "====== connect() =====")
         val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
             ?: throw Exception("蓝牙不可用")
         if (!adapter.isEnabled) throw Exception("请先开启蓝牙")
 
-        val device: BluetoothDevice = try { adapter.getRemoteDevice(LOCK_MAC) }
-        catch (e: Exception) { throw Exception("无效的MAC地址: $LOCK_MAC") }
+        val mac = cfg.lockMac
+        if (!LockConfig.isValidMac(mac)) throw Exception("无效的MAC地址: $mac，请在设置中修改")
+        val device: BluetoothDevice = try { adapter.getRemoteDevice(mac) }
+        catch (e: Exception) { throw Exception("无效的MAC地址: $mac") }
 
         val maxAttempts = 3
         var lastError: String = "未知错误"
@@ -434,7 +434,11 @@ class HistUnlocker(private val ctx: Context) {
     // ============ 握手 ============
     suspend fun handshake() {
         Log.d(TAG, "====== handshake() =====")
-        seq = 0; sessionId = 0; aesKey = AES_KEY; flags = 2; recvBuf.clear()
+        val authCode = cfg.authCode
+        if (cfg.aesKey.toByteArray(Charsets.UTF_8).size != 16) throw Exception("AES 密钥必须是 16 个字符，请在设置中修改")
+        if (!LockConfig.isValidHex(authCode)) throw Exception("authCode格式错误，请在设置中修改")
+
+        seq = 0; sessionId = 0; aesKey = cfg.aesKey.toByteArray(Charsets.UTF_8); flags = 2; recvBuf.clear()
 
         val r1 = sendCmd(CMD_GET_SESSION_ID, cmdVer = 12)
         if (r1.status != 1) throw Exception("GET_SESSION_ID失败 status=${r1.status}")
@@ -447,7 +451,7 @@ class HistUnlocker(private val ctx: Context) {
         Log.d(TAG, "  GET_SECRET -> aesKey更新")
 
         flags = 3
-        val r3 = sendCmd(CMD_GET_AUTH, iterable = AUTH_CODE, cmdVer = 12)
+        val r3 = sendCmd(CMD_GET_AUTH, iterable = Hex.decode(authCode), cmdVer = 12)
         if (r3.status != 1) throw Exception("鉴权失败 status=${r3.status}")
         Log.d(TAG, "  GET_AUTH -> 鉴权成功")
     }
@@ -463,7 +467,10 @@ class HistUnlocker(private val ctx: Context) {
         iterable[5] = ((now shr 16) and 0xFF).toByte()
         iterable[6] = ((now shr 8) and 0xFF).toByte()
         iterable[7] = (now and 0xFF).toByte()
-        iterable[8]  = 0; iterable[9]  = 0x01; iterable[10] = 0xE0.toByte()
+        val tz = cfg.timezoneOffset
+        iterable[8]  = ((tz shr 16) and 0xFF).toByte()
+        iterable[9]  = ((tz shr 8) and 0xFF).toByte()
+        iterable[10] = (tz and 0xFF).toByte()
         iterable[11] = ((now shr 24) and 0xFF).toByte()
         iterable[12] = ((now shr 16) and 0xFF).toByte()
         iterable[13] = ((now shr 8) and 0xFF).toByte()
@@ -480,7 +487,7 @@ class HistUnlocker(private val ctx: Context) {
         onStatus?.invoke("已连接，等待开锁")
     }
 
-    // ============ 一次性开锁闭环 ============
+
     suspend fun handshakeAndUnlock() {
         Log.d(TAG, "====== handshakeAndUnlock() =====")
         try {
@@ -523,12 +530,10 @@ class HistUnlocker(private val ctx: Context) {
         } finally {
             Log.d(TAG, "  finally -> disconnectAndClean + cooling 3s")
             disconnectAndClean()
-            // 冷却让门锁重置内部状态，然后自动重新预连接
             delay(2000)
             try {
                 preConnect()
             } catch (e: CancellationException) {
-                // 被新的 unlock/job 打断，正常
             } catch (e: Exception) {
                 Log.w(TAG, "  post-unlock reconnect: ${e.message}")
             }
@@ -547,7 +552,7 @@ class HistUnlocker(private val ctx: Context) {
         }
     }
 
-    /** 预连接（异步启动） */
+    /** 预连接 */
     fun startPreConnect(onStatus: ((String) -> Unit)? = null, onError: ((String) -> Unit)? = null): Job {
         Log.d(TAG, "startPreConnect()")
         killAll()
@@ -608,7 +613,7 @@ class HistUnlocker(private val ctx: Context) {
     }
 
     private fun resetState() {
-        sessionId = 0; seq = 0; aesKey = AES_KEY; flags = 2
+        sessionId = 0; seq = 0; aesKey = cfg.aesKey.toByteArray(Charsets.UTF_8); flags = 2
         writeChar = null; notifyChar = null
         needDescriptorWrite = false; descriptorWritten = false
         recvBuf.clear(); pendingSnr = -1; pendingResult = null; writeDeferred = null

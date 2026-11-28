@@ -6,13 +6,16 @@ import struct
 import time
 import json
 import logging
+from pathlib import Path
 from Crypto.Cipher import AES
 from bleak import BleakClient
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 log = logging.getLogger('HIST')
+CONFIG_PATH = Path(__file__).with_name("config.json")
+
 try:
-    with open("config.json", "r", encoding="utf-8") as f:
+    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
 
         cfg = json.load(f)
         CONFIG = {
@@ -91,7 +94,7 @@ class HISTProtocol:
         frame_body += struct.pack('>H', self._flags)
         frame_body += encrypted
 
-        # CRC计算整个frame_body（源码：s(D, D.length) 其中D=concat(G,P,C,E)）
+        # CRC计算整个frame_body
         crc = crc16_modbus(frame_body)
 
         return frame_body + crc, snr
