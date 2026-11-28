@@ -16,7 +16,7 @@
 pip install -r python/requirements.txt
 ```
 
-按 `python/Readme.txt` 的说明，在 `python/config.json` 中填写参数（该文件不入库，需自行创建）:
+直接在 `python/config.json` 中填写参数（仓库里放的是空模板，填写后请勿再提交该文件）:
 
 ⚠️⚠️⚠️：为了保障人身安全，请不要将信息泄漏⚠️⚠️⚠️
 

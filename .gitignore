@@ -6,5 +6,6 @@ apk/app/build/
 apk/local.properties
 dist/
 config.json
+!python/config.json
 __pycache__/
 *.pyc
