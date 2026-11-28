@@ -310,12 +310,11 @@ fun SettingsScreen(
     var idRevealed by remember { mutableStateOf(false) }
     var timezoneRevealed by remember { mutableStateOf(false) }
 
-    val macError = LockConfig.macError(mac)
     val aesError = LockConfig.aesKeyError(aesKey)
     val authError = LockConfig.authCodeError(authCode)
     val groupError = LockConfig.keyGroupIdError(groupId)
     val timezoneError = LockConfig.timezoneOffsetError(timezone)
-    val allValid = listOf(macError, aesError, authError, groupError, timezoneError).all { it == null }
+    val allValid = listOf(aesError, authError, groupError, timezoneError).all { it == null }
 
     Box(
         modifier = Modifier
@@ -372,10 +371,6 @@ fun SettingsScreen(
                         )
                     }
                 },
-                isError = showErrors && macError != null,
-                supportingText = if (showErrors && macError != null) {
-                    { Text(macError) }
-                } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -493,7 +488,7 @@ fun SettingsScreen(
                     if (allValid) {
                         onSave(
                             LockConfig(
-                                lockMac = LockConfig.normalizeMac(mac),
+                                lockMac = mac.trim(),
                                 aesKey = aesKey,
                                 authCode = authCode.trim(),
                                 keyGroupId = groupId.trim().toInt(),
